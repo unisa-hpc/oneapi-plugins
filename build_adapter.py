@@ -49,10 +49,29 @@ def cmake_build_ur(
     build_type: str,
     jobs: int,
     clean: bool,
+    cc: str,
+    cxx: str,
 ):
     ur_src = llvm_dir / "unified-runtime"
     if not ur_src.exists():
         raise RuntimeError(f"Cannot find unified-runtime at {ur_src}. Is this the intel/llvm repo?")
+
+    cc_path = shutil.which(cc)
+    cxx_path = shutil.which(cxx)
+    if not cc_path or not cxx_path:
+        raise RuntimeError(f"Compiler not found in PATH: CC={cc} CXX={cxx}")
+
+    # CMake caches the compiler on first configure: if a previous configure
+    # picked a different one (e.g. nvc++ from an nvhpc module), start fresh.
+    cache = build_dir / "CMakeCache.txt"
+    if not clean and cache.exists():
+        for line in cache.read_text(errors="replace").splitlines():
+            if line.startswith("CMAKE_CXX_COMPILER:"):
+                cached = line.split("=", 1)[1].strip()
+                if os.path.realpath(cached) != os.path.realpath(cxx_path):
+                    print(f"[*] Cached compiler {cached} != {cxx_path}, forcing clean")
+                    clean = True
+                break
 
     if clean and build_dir.exists():
         print(f"[*] Cleaning build dir: {build_dir}")
@@ -73,11 +92,17 @@ def cmake_build_ur(
         f"-DUR_BUILD_ADAPTER_HIP={'ON' if enable_hip else 'OFF'}",
         f"-DCMAKE_BUILD_TYPE={build_type}",
         f"-DCMAKE_INSTALL_PREFIX={install_prefix}",
+        f"-DCMAKE_C_COMPILER={cc_path}",
+        f"-DCMAKE_CXX_COMPILER={cxx_path}",
     ]
 
-    run(cmake_args, cwd=str(llvm_dir))
-    run(["cmake", "--build", str(build_dir), "-j", str(jobs)], cwd=str(llvm_dir))
-    run(["cmake", "--install", str(build_dir)], cwd=str(llvm_dir))
+    # Drop CC/CXX so nothing downstream (e.g. ExternalProject/FetchContent)
+    # picks up nvc/nvc++ from an nvhpc module.
+    env = {k: v for k, v in os.environ.items() if k not in ("CC", "CXX", "CUDAHOSTCXX")}
+
+    run(cmake_args, cwd=str(llvm_dir), env=env)
+    run(["cmake", "--build", str(build_dir), "-j", str(jobs)], cwd=str(llvm_dir), env=env)
+    run(["cmake", "--install", str(build_dir)], cwd=str(llvm_dir), env=env)
 
 
 def make_payload_tar_gz(ur_install: Path, out_tar_gz: Path):
@@ -163,6 +188,11 @@ def main():
     ap.add_argument("--build-type", default="Release", choices=["Release", "RelWithDebInfo", "Debug"],
                     help="CMake build type")
 
+    ap.add_argument("--cc", default="gcc",
+                    help="C compiler for UR (default: gcc; GCC/Clang only, nvc is not supported)")
+    ap.add_argument("--cxx", default="g++",
+                    help="C++ compiler for UR (default: g++; GCC/Clang only, nvc++ is not supported)")
+
     ap.add_argument("--stub", required=True,
                     help="Path to installer stub script (must contain __PAYLOAD_B64_BELOW__)")
 
@@ -202,6 +232,7 @@ def main():
     print(f"    backend: {backend_name} (vendor={vendor})")
     print(f"    branch/tag: {args.branch}")
     print(f"    workdir: {workdir}")
+    print(f"    compilers: CC={args.cc} CXX={args.cxx}")
     print(f"    stub: {Path(args.stub).resolve()}")
     print(f"    output installer: {out_installer}")
 
@@ -222,7 +253,9 @@ def main():
         enable_hip=enable_hip,
         build_type=args.build_type,
         jobs=args.jobs,
-        clean=args.clean
+        clean=args.clean,
+        cc=args.cc,
+        cxx=args.cxx,
     )
 
     # Payload + installer
