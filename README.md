@@ -54,7 +54,7 @@ Example:
 git clone https://github.com/intel/llvm -b v6.3.0 --depth=1
 cd llvm
 
-cmake -S unified-runtime -B build   -DUR_BUILD_TESTS=OFF   -DUR_ENABLE_TRACING=ON   -DUR_BUILD_ADAPTER_OPENCL=ON   -DUR_BUILD_ADAPTER_CUDA=ON   -DCMAKE_BUILD_TYPE=Release   -DCMAKE_INSTALL_PREFIX="$PWD/ur-install"
+CC=gcc CXX=g++ cmake -S unified-runtime -B build   -DUR_BUILD_TESTS=OFF   -DUR_ENABLE_TRACING=ON   -DUR_BUILD_ADAPTER_OPENCL=ON   -DUR_BUILD_ADAPTER_CUDA=ON   -DCMAKE_BUILD_TYPE=Release   -DCMAKE_INSTALL_PREFIX="$PWD/ur-install"
 
 cmake --build build -j
 cmake --install build
