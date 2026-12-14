@@ -13,6 +13,16 @@
       "sha256": "8cbf18ab93bb1f2b2145aa591814778f1434e46603641f9b13f6fc70f2f531dc"
     },
     {
+      "backend": "cuda",
+      "vendor": "nvidia",
+      "oneapi_version": "2026.2",
+      "os": "linux",
+      "arch": "x86_64",
+      "tag": "v2026.2",
+      "filename": "oneapi-ur-cuda-linux-x86_64-2026.2.sh",
+      "sha256": "4ac986bd0b822856c443ace54050b31aedbc651e7d764f2d72f3f5d7c795d7fb"
+    },
+    {
       "backend": "hip",
       "vendor": "amd",
       "oneapi_version": "2025.3",
